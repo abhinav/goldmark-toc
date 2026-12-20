@@ -314,6 +314,14 @@ func writeNodeText(src []byte, dst io.Writer, n ast.Node) {
 	switch n := n.(type) {
 	case *ast.Text:
 		_, _ = dst.Write(n.Segment.Value(src))
+	case *ast.AutoLink:
+		// Backslashes in autolinks are literal. Protect them from the
+		// punctuation unescaping applied to the assembled heading.
+		label := n.Label(src)
+		if bytes.IndexByte(label, '\\') >= 0 {
+			label = bytes.ReplaceAll(label, []byte(`\`), []byte(`\\`))
+		}
+		_, _ = dst.Write(label)
 	case *ast.String:
 		_, _ = dst.Write(n.Value)
 	default:

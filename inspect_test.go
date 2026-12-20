@@ -139,6 +139,19 @@ func TestInspect(t *testing.T) {
 			},
 		},
 		{
+			desc: "autolinks in headings",
+			give: []string{
+				"# <https://example.org>",
+				"# Help <help@example.org>",
+				`# <https://example.org/a\_b>!`,
+			},
+			want: Items{
+				item("https://example.org", "httpsexampleorg"),
+				item("Help help@example.org", "help-helpexampleorg"),
+				item(`https://example.org/a\_b!`, "httpsexampleorga-b"),
+			},
+		},
+		{
 			desc: "escaped punctuation in title",
 			give: []string{
 				`# Foo\-Bar`,
