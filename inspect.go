@@ -1,11 +1,14 @@
 package toc
 
 import (
+	"bufio"
 	"bytes"
 	"fmt"
+	"html"
 	"io"
 
 	"github.com/yuin/goldmark/ast"
+	gmhtml "github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/util"
 )
 
@@ -267,7 +270,7 @@ func Inspect(n ast.Node, src []byte, options ...InspectOption) (*TOC, error) {
 			target = appendChild(parent)
 		}
 
-		target.Title = util.UnescapePunctuations(nodeText(src, heading))
+		target.Title = nodeText(src, heading)
 		if id, ok := n.AttributeString("id"); ok {
 			target.ID, _ = id.([]byte)
 		}
@@ -313,20 +316,36 @@ func nodeText(src []byte, n ast.Node) []byte {
 func writeNodeText(src []byte, dst io.Writer, n ast.Node) {
 	switch n := n.(type) {
 	case *ast.Text:
-		_, _ = dst.Write(n.Segment.Value(src))
-	case *ast.AutoLink:
-		// Backslashes in autolinks are literal. Protect them from the
-		// punctuation unescaping applied to the assembled heading.
-		label := n.Label(src)
-		if bytes.IndexByte(label, '\\') >= 0 {
-			label = bytes.ReplaceAll(label, []byte(`\`), []byte(`\\`))
+		value := n.Segment.Value(src)
+		if !n.IsRaw() {
+			value = headingText(value)
 		}
-		_, _ = dst.Write(label)
+		_, _ = dst.Write(value)
+	case *ast.AutoLink:
+		_, _ = dst.Write(n.Label(src))
 	case *ast.String:
-		_, _ = dst.Write(n.Value)
+		value := n.Value
+		if !n.IsRaw() && !n.IsCode() {
+			value = headingText(value)
+		}
+		_, _ = dst.Write(value)
 	default:
 		for c := n.FirstChild(); c != nil; c = c.NextSibling() {
 			writeNodeText(src, dst, c)
 		}
 	}
+}
+
+// headingText uses Goldmark's text writer so escaped ampersands and nested
+// references (like &amp;copy;) are decoded exactly once.
+func headingText(value []byte) []byte {
+	if bytes.IndexByte(value, '&') < 0 {
+		return util.UnescapePunctuations(value)
+	}
+
+	var buf bytes.Buffer
+	w := bufio.NewWriterSize(&buf, len(value))
+	gmhtml.DefaultWriter.Write(w, value)
+	_ = w.Flush()
+	return []byte(html.UnescapeString(buf.String()))
 }

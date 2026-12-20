@@ -152,6 +152,21 @@ func TestInspect(t *testing.T) {
 			},
 		},
 		{
+			desc: "character references in heading text",
+			give: []string{
+				"# Research &amp; Development",
+				"# &#169; &copy; &#x41;",
+				`# \&copy; &amp;copy;`,
+				"# `&amp;` <https://example.org/a&amp;>",
+			},
+			want: Items{
+				item("Research & Development", "research-amp-development"),
+				item("© © A", "169-copy-x41"),
+				item("&copy; &copy;", "copy-ampcopy"),
+				item("&amp; https://example.org/a&amp;", "amp-httpsexampleorgaamp"),
+			},
+		},
+		{
 			desc: "escaped punctuation in title",
 			give: []string{
 				`# Foo\-Bar`,
